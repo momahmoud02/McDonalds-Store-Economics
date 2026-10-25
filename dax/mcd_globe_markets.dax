@@ -1,0 +1,113 @@
+// ============================================================================
+// McDonald's Store Economics — Footprint globe on real markets (97 countries)
+// File: mcd_globe_markets.dax                       Created: 2026-10-25
+// Requires the 'Markets' sheet added to McDonalds_Store_Economics_2021_2025_FIXED.xlsx
+// Table 'Markets' columns: Market | Segment | Segment Name | Region | Hub |
+//                          Restaurants 2025 | Restaurants 2024 | Net Change | Latitude | Longitude
+//
+// The globe used to bind Segments[Short], which is three reporting segments
+// (U.S. / IOM / IDL) — not countries. These measures move it onto Markets.
+// Per-market revenue is NOT disclosed by McDonald's, so it is allocated from
+// the segment's reported revenue by unit share and labelled as such.
+// ============================================================================
+
+
+// ---------------------------------------------------------------------------
+// 1. Which year the globe renders. Falls back to FY2025 when no slicer is set.
+// ---------------------------------------------------------------------------
+Globe Year =
+VAR vSelected = SELECTEDVALUE ( 'Years'[Year] )
+RETURN
+    IF ( ISBLANK ( vSelected ), 2025, vSelected )
+
+
+// ---------------------------------------------------------------------------
+// 2. Restaurants in the market currently being rendered.
+//    2021-2023 stay blank on purpose: no per-market counts exist for them.
+// ---------------------------------------------------------------------------
+KPI Market Restaurants =
+VAR y = [Globe Year]
+RETURN
+    SWITCH ( y,
+        2025, SUM ( 'Markets'[Restaurants 2025] ),
+        2024, SUM ( 'Markets'[Restaurants 2024] ),
+        BLANK ()
+    )
+
+
+// ---------------------------------------------------------------------------
+// 3. Revenue for the segment the market belongs to (reported, USD millions).
+// ---------------------------------------------------------------------------
+Globe Segment Revenue =
+VAR y = [Globe Year]
+VAR seg = SELECTEDVALUE ( 'Markets'[Segment] )
+RETURN
+    SWITCH ( seg,
+        "U.S.", CALCULATE ( SUM ( 'Geographic Performance'[U.S. Revenue] ), REMOVEFILTERS ( 'Years' ), 'Geographic Performance'[Year] = y ),
+        "IOM",  CALCULATE ( SUM ( 'Geographic Performance'[IOM Revenue] ),  REMOVEFILTERS ( 'Years' ), 'Geographic Performance'[Year] = y ),
+        "IDL",  CALCULATE ( SUM ( 'Geographic Performance'[IDL Revenue] ),  REMOVEFILTERS ( 'Years' ), 'Geographic Performance'[Year] = y ),
+        BLANK ()
+    )
+
+
+// ---------------------------------------------------------------------------
+// 4. Total restaurants in that segment, same year — the allocation denominator.
+// ---------------------------------------------------------------------------
+Globe Segment Restaurants =
+VAR y = [Globe Year]
+VAR seg = SELECTEDVALUE ( 'Markets'[Segment] )
+RETURN
+    SWITCH ( seg,
+        "U.S.", CALCULATE ( SUM ( 'Restaurant Count'[U.S.] ), REMOVEFILTERS ( 'Years' ), 'Restaurant Count'[Year] = y ),
+        "IOM",  CALCULATE ( SUM ( 'Restaurant Count'[International Operated Markets] ), REMOVEFILTERS ( 'Years' ), 'Restaurant Count'[Year] = y ),
+        "IDL",  CALCULATE ( SUM ( 'Restaurant Count'[International Developmental Licensed Markets] ), REMOVEFILTERS ( 'Years' ), 'Restaurant Count'[Year] = y ),
+        BLANK ()
+    )
+
+
+// ---------------------------------------------------------------------------
+// 5. What the globe's "Revenue (USD millions)" well binds to.
+//    segment revenue x (this market's units / segment units)
+// ---------------------------------------------------------------------------
+KPI Market Revenue =
+VAR segRev = [Globe Segment Revenue]
+VAR segUnits = [Globe Segment Restaurants]
+VAR marketUnits = [KPI Market Restaurants]
+RETURN
+    DIVIDE ( segRev * marketUnits, segUnits )
+
+
+// ---------------------------------------------------------------------------
+// 6. Tooltip helpers — drop these on the globe's tooltip field well.
+// ---------------------------------------------------------------------------
+KPI Market Share of Segment % =
+DIVIDE ( [KPI Market Restaurants], [Globe Segment Restaurants] )
+
+KPI Market Net Change =
+IF ( [Globe Year] >= 2024, SUM ( 'Markets'[Net Change] ), BLANK () )
+
+
+// ---------------------------------------------------------------------------
+// 7. Optional: keep the globe readable. Add this to the visual's Filters pane
+//    as "Markets[Restaurants 2025] is at least 25" to drop micro-markets,
+//    or use it as a measure filter when the year slicer moves.
+// ---------------------------------------------------------------------------
+Globe Show Market =
+IF ( [KPI Market Restaurants] >= 25, 1, 0 )
+
+
+// ---------------------------------------------------------------------------
+// 8. Replaces the old three-hub header text on the Footprint page.
+// ---------------------------------------------------------------------------
+HTML Globe Caption =
+VAR y = [Globe Year]
+VAR markets = CALCULATE ( COUNTROWS ( 'Markets' ), REMOVEFILTERS ( 'Markets' ) )
+VAR units = CALCULATE ( SUM ( 'Markets'[Restaurants 2025] ), REMOVEFILTERS ( 'Markets' ) )
+RETURN
+    "<div style='font-family:Segoe UI,sans-serif;color:#A79E92;font-size:11.5px;padding:2px 4px'>"
+        & "FY" & FORMAT ( y, "0" ) & " · " & FORMAT ( markets, "#,##0" ) & " markets · "
+        & FORMAT ( units, "#,##0" ) & " restaurants. "
+        & ( IF ( y < 2024,
+                "Per-market counts start at FY2024; earlier years show segment hubs only.",
+                "Dot size = allocated revenue (segment revenue x market unit share). McDonald's reports revenue by segment, not by country." ) )
+    & "</div>"

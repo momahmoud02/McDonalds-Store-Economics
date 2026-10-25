@@ -1,0 +1,140 @@
+// ============================================================================
+// McDonald's Store Economics — Home page (5 KPI cards + page directory)
+// File: mcd_home_page.dax          Created: 2026-10-25
+// Target table: 'KPI Library'      Needs: McDonalds_Store_Economics_2021_2025_FIXED.xlsx
+//
+// Two measures only. Paste Home FY first, then HTML Home.
+// Rename the three table references if your imported tables are not called
+// 'Financial Performance' / 'Restaurant Count' / 'Cash Flow' in the Fields pane.
+// Theme matches the report: ink #080604, gold #FFC72C.
+// ============================================================================
+
+
+// ---------------------------------------------------------------------------
+// 1. Which fiscal year the Home page reports.
+//    Follows the Year slicer when one is active, otherwise the latest year.
+// ---------------------------------------------------------------------------
+Home FY =
+VAR vSelected = SELECTEDVALUE ( 'Years'[Year] )
+VAR vLatest =
+    CALCULATE ( MAX ( 'Financial Performance'[Year] ), REMOVEFILTERS ( 'Years' ) )
+RETURN
+    IF ( ISBLANK ( vSelected ), vLatest, vSelected )
+
+
+// ---------------------------------------------------------------------------
+// 2. The whole Home page. Replace the existing [HTML Home] measure body with
+//    this, then point the Home page's HTML Content visual at it (it already does).
+// ---------------------------------------------------------------------------
+HTML Home =
+VAR y = [Home FY]
+
+// ---- current year -------------------------------------------------------
+VAR rev =
+    CALCULATE ( SUM ( 'Financial Performance'[Revenue] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y )
+VAR opinc =
+    CALCULATE ( SUM ( 'Financial Performance'[Operating Income] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y )
+VAR net =
+    CALCULATE ( SUM ( 'Financial Performance'[Net Income] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y )
+VAR units =
+    CALCULATE ( MAX ( 'Restaurant Count'[Total Restaurants] ), REMOVEFILTERS ( 'Years' ), 'Restaurant Count'[Year] = y )
+VAR fcf =
+    CALCULATE ( SUM ( 'Cash Flow'[Free Cash Flow] ), REMOVEFILTERS ( 'Years' ), 'Cash Flow'[Year] = y )
+
+// ---- prior year (for the deltas) ---------------------------------------
+VAR revP =
+    CALCULATE ( SUM ( 'Financial Performance'[Revenue] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y - 1 )
+VAR opincP =
+    CALCULATE ( SUM ( 'Financial Performance'[Operating Income] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y - 1 )
+VAR netP =
+    CALCULATE ( SUM ( 'Financial Performance'[Net Income] ), REMOVEFILTERS ( 'Years' ), 'Financial Performance'[Year] = y - 1 )
+VAR unitsP =
+    CALCULATE ( MAX ( 'Restaurant Count'[Total Restaurants] ), REMOVEFILTERS ( 'Years' ), 'Restaurant Count'[Year] = y - 1 )
+VAR fcfP =
+    CALCULATE ( SUM ( 'Cash Flow'[Free Cash Flow] ), REMOVEFILTERS ( 'Years' ), 'Cash Flow'[Year] = y - 1 )
+
+// ---- derived ------------------------------------------------------------
+VAR margin = DIVIDE ( opinc, rev )
+VAR marginP = DIVIDE ( opincP, revP )
+VAR pct =
+    // "+3.7%" / "-2.1%" ; em dash when there is no prior year to compare to
+    SWITCH ( TRUE,
+        ISBLANK ( revP ), "—",
+        DIVIDE ( rev - revP, revP ) >= 0, "+" & FORMAT ( DIVIDE ( rev - revP, revP ) * 100, "0.0" ) & "%",
+        FORMAT ( DIVIDE ( rev - revP, revP ) * 100, "0.0" ) & "%"
+    )
+VAR pctNet =
+    SWITCH ( TRUE,
+        ISBLANK ( netP ), "—",
+        DIVIDE ( net - netP, netP ) >= 0, "+" & FORMAT ( DIVIDE ( net - netP, netP ) * 100, "0.0" ) & "%",
+        FORMAT ( DIVIDE ( net - netP, netP ) * 100, "0.0" ) & "%"
+    )
+VAR pctUnits =
+    SWITCH ( TRUE,
+        ISBLANK ( unitsP ), "—",
+        DIVIDE ( units - unitsP, unitsP ) >= 0, "+" & FORMAT ( DIVIDE ( units - unitsP, unitsP ) * 100, "0.0" ) & "%",
+        FORMAT ( DIVIDE ( units - unitsP, unitsP ) * 100, "0.0" ) & "%"
+    )
+VAR pctFcf =
+    SWITCH ( TRUE,
+        ISBLANK ( fcfP ), "—",
+        DIVIDE ( fcf - fcfP, fcfP ) >= 0, "+" & FORMAT ( DIVIDE ( fcf - fcfP, fcfP ) * 100, "0.0" ) & "%",
+        FORMAT ( DIVIDE ( fcf - fcfP, fcfP ) * 100, "0.0" ) & "%"
+    )
+VAR ppMargin =
+    SWITCH ( TRUE,
+        ISBLANK ( marginP ), "—",
+        margin - marginP >= 0, "+" & FORMAT ( ( margin - marginP ) * 100, "0.0" ) & "pp",
+        FORMAT ( ( margin - marginP ) * 100, "0.0" ) & "pp"
+    )
+
+// ---- styling ------------------------------------------------------------
+VAR css =
+    "<style>"
+        & ".hm{background:#080604;color:#F5F1EA;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif;padding:26px 30px;height:100%;box-sizing:border-box;overflow:hidden}"
+        & ".hm .kicker{color:#FFC72C;letter-spacing:.22em;font-size:11px;font-weight:600;text-transform:uppercase}"
+        & ".hm h1{margin:6px 0 2px;font-size:34px;font-weight:700;letter-spacing:-.4px}"
+        & ".hm .sub{color:#A79E92;font-size:13px;margin-bottom:20px}"
+        & ".hm .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}"
+        & ".hm .card{background:linear-gradient(160deg,#171310,#0E0B09);border:1px solid #2A241D;border-radius:14px;padding:14px 15px}"
+        & ".hm .lab{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:#A79E92}"
+        & ".hm .val{font-size:25px;font-weight:700;color:#FFC72C;margin:6px 0 2px;line-height:1.05}"
+        & ".hm .val small{font-size:13px;font-weight:600;color:#D8CFBF}"
+        & ".hm .dlt{font-size:11.5px;color:#8FD694}"
+        & ".hm .dlt.dn{color:#F09A8C}"
+        & ".hm .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}"
+        & ".hm .pg{background:#0E0B09;border:1px solid #2A241D;border-left:3px solid #FFC72C;border-radius:12px;padding:12px 14px}"
+        & ".hm .pg b{display:block;font-size:13px;color:#F5F1EA;margin-bottom:3px}"
+        & ".hm .pg span{font-size:11px;color:#A79E92;line-height:1.35;display:block}"
+        & ".hm .pg i{font-style:normal;font-size:10px;color:#6E655A;letter-spacing:.16em}"
+        & ".hm .foot{margin-top:14px;font-size:10.5px;color:#6E655A}"
+    & "</style>"
+
+// ---- markup -------------------------------------------------------------
+VAR body =
+    "<div class='hm'>"
+        & "<div class='kicker'>McDonald's Corporation · FY" & FORMAT ( y, "0" ) & " · SEC 10-K</div>"
+        & "<h1>Store Economics</h1>"
+        & "<div class='sub'>Where the growth comes from: units, pricing, or the franchise model.</div>"
+
+        & "<div class='cards'>"
+            & "<div class='card'><div class='lab'>Total revenue</div><div class='val'>$" & FORMAT ( rev, "#,##0" ) & "<small>M</small></div><div class='dlt'>" & pct & " YoY</div></div>"
+            & "<div class='card'><div class='lab'>Operating margin</div><div class='val'>" & FORMAT ( margin * 100, "0.0" ) & "<small>%</small></div><div class='dlt'>" & ppMargin & " YoY</div></div>"
+            & "<div class='card'><div class='lab'>Net income</div><div class='val'>$" & FORMAT ( net, "#,##0" ) & "<small>M</small></div><div class='dlt'>" & pctNet & " YoY</div></div>"
+            & "<div class='card'><div class='lab'>Restaurants</div><div class='val'>" & FORMAT ( units, "#,##0" ) & "</div><div class='dlt'>" & pctUnits & " net units</div></div>"
+            & "<div class='card'><div class='lab'>Free cash flow</div><div class='val'>$" & FORMAT ( fcf, "#,##0" ) & "<small>M</small></div><div class='dlt'>" & pctFcf & " YoY</div></div>"
+        & "</div>"
+
+        & "<div class='nav'>"
+            & "<div class='pg'><i>01</i><b>Executive Overview</b><span>Systemwide sales, the footprint globe and the five-year headline trend.</span></div>"
+            & "<div class='pg'><i>02</i><b>Revenue &amp; Franchise Engine</b><span>Franchised revenue mix, unit economics and comparable sales by segment.</span></div>"
+            & "<div class='pg'><i>03</i><b>Margins &amp; Cash</b><span>Cost stack, operating and net margin bridge, capex and free cash flow.</span></div>"
+            & "<div class='pg'><i>04</i><b>Footprint &amp; Growth</b><span>Unit development, ownership shift and segment performance by market.</span></div>"
+        & "</div>"
+
+        & "<div class='foot'>USD millions unless stated. Counts are systemwide restaurants at year end. "
+        & "Derived from McDonalds_Store_Economics_2021_2025_FIXED.xlsx.</div>"
+    & "</div>"
+
+RETURN
+    css & body

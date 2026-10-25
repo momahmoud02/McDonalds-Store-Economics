@@ -1,0 +1,56 @@
+============================================================================
+McDonald's Store Economics — تشغيل الأطلس على مستوى الدول (97 سوق)
+File: dax/HOW_TO_APPLY.txt        Created: 2026-10-25
+============================================================================
+
+الوضع الحالي: المشروع يفتح بدون أخطاء، الهوم شغال، والأزرار الخمسة تنقّل
+بين الصفحات. الأطلس لسه بيعرض 3 نقاط لأن الآبار (fields) مربوطة بجدول
+Segments مش Markets.
+
+السبب: mcdFootprintGlobe هو custom visual، وباب "Revenue (USD millions)"
+نوعه Measure — مفيش عمود ينفع يحل محله. عشان كده لازم measure جديدة.
+
+----------------------------------------------------------------------------
+الخطوات (5 دقايق) — افتح McDonalds_Store_Economics_FINAL.pbix
+----------------------------------------------------------------------------
+
+1) Home > Refresh.  ده بيحمّل شيت Markets الجديد جوه الموديل
+   (اتأكد إنه ظهر جدول Markets بـ 97 صف في Data pane).
+
+2) Modeling > New measure  (وإنت محدّد جدول KPI Library)، الصق النص اللي
+   في ملف mcd_globe_markets.dax واحد ورا التاني بالترتيب:
+      Globe Year
+      KPI Market Restaurants
+      Globe Segment Revenue
+      Globe Segment Restaurants
+      KPI Market Revenue          <-- ده اللي الأطلس هياخده
+      KPI Market Share of Segment %
+      KPI Market Net Change
+   (أو الاكتفاء بـ KPI Market Revenue بس، هو مكتفي بذاته في النسخة اللي
+   في الموديل اللي إتمّت تجربتها.)
+
+3) اضغط على الأطلس، وفي Field wells غيّر الربط من Segments لـ Markets:
+      Segment / Market  ->  Markets[Market]
+      Region            ->  Markets[Region]
+      City / Hub        ->  Markets[Hub]
+      Latitude          ->  Markets[Latitude]
+      Longitude         ->  Markets[Longitude]
+      Revenue (USD m)   ->  KPI Library[KPI Market Revenue]
+
+4) لو النقاط صغرت أو اتكتظت: Markets[Restaurants 2025] >= 25 في Filters
+   بتاع الفيجوال، أو شغّل measure Globe Show Market كفِلتر.
+
+----------------------------------------------------------------------------
+ملحوظات مهمة
+----------------------------------------------------------------------------
+
+* أرقام الإيراد لكل دولة "مُخصَّصة" (allocated) من إيراد القطاع حسب نصيب
+  الدولة من عدد المطاعم. ماكدونالدز مش بتفصح عن إيراد لكل دولة في الـ 10-K،
+  فده أفضل تقدير ممكن ولازم يفضل مُعلَّم كده.
+
+* عدد المطاعم لكل دولة متاح لـ FY2024 و FY2025 بس. 2021-2023 هتفضل فاضية
+  على السلايدر ده — مقصود.
+
+* الملف معدَّل بره Power BI، فجزء SecurityBindings اتشال (ده توقيع حماية
+  بيخلي أي تعديل خارجي يبان "file is corrupted"). لو Power BI رفض يعمل
+  Save على نفس الاسم، استخدم File > Save as باسم جديد.
