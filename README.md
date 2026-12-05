@@ -8,11 +8,6 @@ A Power BI financial-analysis portfolio project by **Mohamed Mahmoud Taha**.
 
 ![Executive Overview](images/02-executive-overview.png)
 
-<p align="center">
-  <a href="https://momahmoud02.github.io/mcdonalds/"><strong>▶ Open the live dashboard</strong></a><br />
-  <sub>Runs in the browser, no install. Annual-report-based figures, as noted below.</sub>
-</p>
-
 ## The story behind the dashboard
 
 Restaurant growth is only the beginning of the story. This report connects the size of the network to the economics of the franchise model, then follows revenue through operating profit and free cash flow.
